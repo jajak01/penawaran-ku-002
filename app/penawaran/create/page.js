@@ -1,6 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import Link from 'next/link';
+import dynamic from 'next/dynamic';
+import 'react-quill-new/dist/quill.snow.css';
+
+// Import Quill secara dinamis untuk menghindari error SSR
+const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 
 function getToday() {
   return new Date().toISOString().split('T')[0];
@@ -19,7 +25,10 @@ function formatRupiah(num) {
 
 export default function CreatePage() {
   const [form, setForm] = useState({
-    meta: { tanggal: getToday() },
+    meta: { 
+      tanggal: getToday(),
+      line_spacing: 1.5 // Default line spacing
+    },
     instansi: { name: '' },
     items: []
   });
@@ -34,7 +43,7 @@ export default function CreatePage() {
   const addItem = () => {
     setForm({
       ...form,
-      items: [...form.items, { name: '', qty: 1, price: 0 }]
+      items: [...form.items, { permintaan: '', name: '', qty: 1, price: 0 }]
     });
   };
 
@@ -59,14 +68,21 @@ export default function CreatePage() {
     }, 0);
   };
 
-  // VALIDASI
+  const quillModules = useMemo(() => ({
+    toolbar: [
+      ['bold', 'italic', 'underline'],
+      [{ 'color': [] }, { 'background': [] }],
+      ['clean']
+    ],
+  }), []);
+
   const validate = () => {
     if (!form.meta.tanggal) return 'Tanggal wajib diisi';
     if (!form.instansi.name) return 'Instansi wajib diisi';
     if (form.items.length === 0) return 'Minimal 1 barang';
 
     for (const item of form.items) {
-      if (!item.name) return 'Nama barang kosong';
+      if (!item.name || item.name === '<p><br></p>') return 'Nama barang kosong';
       if (item.qty <= 0) return 'Qty harus > 0';
       if (item.price <= 0) return 'Harga harus > 0';
     }
@@ -74,7 +90,6 @@ export default function CreatePage() {
     return null;
   };
 
-  // 🔥 GENERIC SUBMIT
   const submit = async (redirect = true) => {
     const errorMsg = validate();
     if (errorMsg) {
@@ -122,116 +137,210 @@ export default function CreatePage() {
   };
 
   return (
-    <div style={{ padding: 30, maxWidth: 900, margin: 'auto' }}>
-      <h2>Buat Penawaran</h2>
-
-      {/* TANGGAL */}
-      <div style={{ marginBottom: 20 }}>
-        <label>Tanggal Surat</label><br />
-        <input
-          type="date"
-          value={form.meta.tanggal}
-          onChange={(e) =>
-            setForm({
-              ...form,
-              meta: { ...form.meta, tanggal: e.target.value }
-            })
-          }
-        />
-        <div style={{ fontSize: 12, color: 'gray' }}>
-          Hari: {hari}
+    <div className="min-h-screen bg-gray-50 py-10 px-6">
+      <div className="max-w-5xl mx-auto">
+        {/* HEADER */}
+        <div className="flex justify-between items-center mb-8">
+          <div>
+            <h2 className="text-3xl font-extrabold text-gray-800">Buat Penawaran</h2>
+            <p className="text-gray-500">Editor Profesional ala Google Docs/Word</p>
+          </div>
+          <Link href="/" className="text-gray-500 hover:text-gray-800 font-medium flex items-center gap-1 transition-colors">
+             &larr; Kembali
+          </Link>
         </div>
-      </div>
 
-      {/* INSTANSI */}
-      <div style={{ marginBottom: 20 }}>
-        <label>Instansi</label><br />
-        <input
-          placeholder="Nama Instansi"
-          value={form.instansi.name}
-          onChange={(e) =>
-            setForm({
-              ...form,
-              instansi: { ...form.instansi, name: e.target.value }
-            })
-          }
-        />
-      </div>
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+          {/* MAIN FORM */}
+          <div className="lg:col-span-3 space-y-6">
+            {/* CARD: PENGATURAN DOKUMEN */}
+            <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+              <h3 className="text-lg font-bold text-gray-700 mb-4 flex items-center gap-2">
+                <span className="w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs">1</span>
+                Pengaturan Dokumen
+              </h3>
+              
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-600 mb-1">Tanggal Surat</label>
+                  <input
+                    type="date"
+                    className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                    value={form.meta.tanggal}
+                    onChange={(e) => setForm({ ...form, meta: { ...form.meta, tanggal: e.target.value } })}
+                  />
+                  <p className="text-[10px] text-blue-500 mt-1 uppercase font-bold tracking-wider">Hari: {hari}</p>
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-600 mb-1">Nama Instansi</label>
+                  <input
+                    placeholder="Contoh: PT. Maju Bersama"
+                    className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                    value={form.instansi.name}
+                    onChange={(e) => setForm({ ...form, instansi: { ...form.instansi, name: e.target.value } })}
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-600 mb-1">Line Spacing (Word)</label>
+                  <select 
+                    className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                    value={form.meta.line_spacing}
+                    onChange={(e) => setForm({ ...form, meta: { ...form.meta, line_spacing: Number(e.target.value) } })}
+                  >
+                    <option value={1}>Single (1.0)</option>
+                    <option value={1.15}>1.15</option>
+                    <option value={1.5}>1.5 (Standard)</option>
+                    <option value={2}>Double (2.0)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
 
-      {/* ITEMS */}
-      <div style={{ marginBottom: 20 }}>
-        <h4>Daftar Barang</h4>
-
-        {form.items.map((item, i) => (
-          <div
-            key={i}
-            style={{
-              border: '1px solid #ddd',
-              padding: 10,
-              marginBottom: 10
-            }}
-          >
-            <input
-              placeholder="Nama Barang (*bold* _italic_)"
-              value={item.name}
-              onChange={(e) => updateItem(i, 'name', e.target.value)}
-              style={{ width: '100%', marginBottom: 5 }}
-            />
-
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-              <input
-                type="number"
-                value={item.qty}
-                min="1"
-                onChange={(e) =>
-                  updateItem(i, 'qty', Number(e.target.value))
-                }
-              />
-
-              <input
-                type="number"
-                value={item.price}
-                min="0"
-                onChange={(e) =>
-                  updateItem(i, 'price', Number(e.target.value))
-                }
-              />
-
-              <div>
-                Total: <b>{formatRupiah(getItemTotal(item))}</b>
+            {/* CARD: DAFTAR BARANG */}
+            <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+              <div className="flex justify-between items-center mb-6">
+                <h3 className="text-lg font-bold text-gray-700 flex items-center gap-2">
+                  <span className="w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs">2</span>
+                  Daftar Barang & Deskripsi
+                </h3>
+                <button 
+                  onClick={addItem}
+                  className="bg-blue-600 text-white px-4 py-2 rounded-lg font-bold hover:bg-blue-700 transition-colors shadow-sm"
+                >
+                  + Tambah Barang
+                </button>
               </div>
 
-              <button onClick={() => removeItem(i)}>
-                Hapus
-              </button>
+              {form.items.length === 0 ? (
+                <div className="text-center py-20 bg-gray-50 rounded-xl border-2 border-dashed border-gray-200">
+                  <p className="text-gray-400">Belum ada barang. Klik tombol di atas untuk memulai.</p>
+                </div>
+              ) : (
+                <div className="space-y-8">
+                  {form.items.map((item, i) => (
+                    <div key={i} className="relative p-6 bg-gray-50 rounded-2xl border border-gray-200 group transition-all hover:border-blue-300 hover:shadow-md">
+                      <button 
+                        onClick={() => removeItem(i)}
+                        className="absolute -top-3 -right-3 bg-red-500 text-white rounded-full p-2 shadow-lg hover:bg-red-600 transition-colors z-20"
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                      </button>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                        <div className="space-y-4">
+                           <div>
+                              <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Permintaan Barang</label>
+                              <input
+                                placeholder="Contoh: Kertas A4 80gsm"
+                                className="w-full bg-white px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                                value={item.permintaan}
+                                onChange={(e) => updateItem(i, 'permintaan', e.target.value)}
+                              />
+                           </div>
+                           <div className="grid grid-cols-2 gap-4">
+                              <div>
+                                <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Qty</label>
+                                <input
+                                  type="number"
+                                  className="w-full bg-white px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                                  value={item.qty}
+                                  onChange={(e) => updateItem(i, 'qty', Number(e.target.value))}
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Harga Satuan</label>
+                                <input
+                                  type="number"
+                                  className="w-full bg-white px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                                  value={item.price}
+                                  onChange={(e) => updateItem(i, 'price', Number(e.target.value))}
+                                />
+                              </div>
+                           </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Nama Barang / Deskripsi (Rich Text)</label>
+                          <div className="bg-white rounded-lg overflow-hidden border border-gray-200 focus-within:ring-2 focus-within:ring-blue-500 transition-all">
+                            <ReactQuill 
+                              theme="snow"
+                              value={item.name}
+                              onChange={(val) => updateItem(i, 'name', val)}
+                              modules={quillModules}
+                              className="h-32"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex justify-end items-center pt-4 border-t border-gray-200 border-dashed">
+                        <div className="text-right">
+                          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Subtotal</p>
+                          <p className="text-xl font-black text-blue-600">Rp {formatRupiah(getItemTotal(item))}</p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
-        ))}
 
-        <button onClick={addItem}>+ Tambah Barang</button>
+          {/* SIDEBAR */}
+          <div className="space-y-6">
+            <div className="bg-white p-6 rounded-2xl shadow-xl border border-blue-50 sticky top-6">
+              <h3 className="text-lg font-bold text-gray-800 mb-6 pb-2 border-b border-gray-100 uppercase tracking-tighter">Ringkasan Penawaran</h3>
+              
+              <div className="space-y-4 mb-8">
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-500">Total Items:</span>
+                  <span className="font-bold text-gray-800">{form.items.length}</span>
+                </div>
+                <div className="pt-4 border-t border-gray-100 text-right">
+                  <p className="text-[10px] font-black text-gray-400 uppercase mb-1">Total Keseluruhan</p>
+                  <p className="text-3xl font-black text-blue-600 leading-none tracking-tighter">Rp {formatRupiah(getGrandTotal())}</p>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <button
+                  onClick={() => submit(true)}
+                  disabled={loading}
+                  className="w-full bg-blue-600 text-white font-black py-4 rounded-xl shadow-lg hover:bg-blue-700 transition-all active:scale-[0.98] disabled:opacity-50"
+                >
+                  {loading ? 'Memproses...' : 'SIMPAN & PREVIEW'}
+                </button>
+                <button
+                  onClick={() => submit(false)}
+                  disabled={loading}
+                  className="w-full bg-white border-2 border-gray-100 text-gray-500 font-bold py-3 rounded-xl hover:bg-gray-50 transition-all active:scale-[0.98] disabled:opacity-50"
+                >
+                  SIMPAN SEBAGAI DRAFT
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
-
-      {/* TOTAL */}
-      <div style={{ marginBottom: 20 }}>
-        <h3>Grand Total: Rp {formatRupiah(getGrandTotal())}</h3>
-      </div>
-
-      {/* ACTION */}
-      <div style={{ display: 'flex', gap: 10 }}>
-        <button
-          onClick={() => submit(true)}
-          disabled={loading}
-        >
-          {loading ? 'Loading...' : 'Preview'}
-        </button>
-
-        <button
-          onClick={() => submit(false)}
-          disabled={loading}
-        >
-          Simpan Draft
-        </button>
-      </div>
+      
+      {/* GLOBAL QUILL STYLES */}
+      <style jsx global>{`
+        .ql-container {
+          font-family: inherit;
+          font-size: 14px;
+        }
+        .ql-toolbar.ql-snow {
+          border: none;
+          border-bottom: 1px solid #f3f4f6;
+          background: #f9fafb;
+        }
+        .ql-container.ql-snow {
+          border: none;
+        }
+        .ql-editor {
+          min-height: 100px;
+        }
+      `}</style>
     </div>
   );
 }

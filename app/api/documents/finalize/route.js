@@ -18,11 +18,12 @@ export async function POST(req) {
     // 🔍 CEK DOKUMEN EXIST + STATUS
     const { data: doc, error: fetchError } = await supabase
       .from('documents')
-      .select('id, status')
+      .select('id, status, payload')
       .eq('id', id)
       .single();
 
     if (fetchError || !doc) {
+      console.error('Fetch Error:', fetchError);
       return Response.json(
         { error: 'Dokumen tidak ditemukan' },
         { status: 404 }
@@ -37,14 +38,20 @@ export async function POST(req) {
       );
     }
 
-    // 🚀 CALL FUNCTION DATABASE
-    const { error: rpcError } = await supabase.rpc('finalize_document', {
-      p_doc_id: id
-    });
+    // 🚀 UPDATE STATUS SECARA LANGSUNG
+    // Kita gunakan update langsung sebagai cadangan jika RPC tidak ada
+    const { error: updateError } = await supabase
+      .from('documents')
+      .update({ 
+        status: 'finalized',
+        snapshot: doc.payload // Simpan snapshot data saat difinalisasi
+      })
+      .eq('id', id);
 
-    if (rpcError) {
+    if (updateError) {
+      console.error('Update Error:', updateError);
       return Response.json(
-        { error: rpcError.message },
+        { error: updateError.message },
         { status: 500 }
       );
     }
@@ -52,6 +59,7 @@ export async function POST(req) {
     return Response.json({ success: true });
 
   } catch (err) {
+    console.error('Catch Error:', err);
     return Response.json(
       { error: err.message || 'Internal Server Error' },
       { status: 500 }
